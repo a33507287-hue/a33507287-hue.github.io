@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="description" content="Pepe Operación Sombra - Juego ligero">
+<title>PEPE: OPERACIÓN SOMBRA</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden}
+body{
+ background:#0a1014;
+ color:#eee;
+ font-family:Arial,Helvetica,sans-serif;
+ font-size:14px;
+}
+header{
+ background:#111c20;
+ padding:8px 12px;
+ border-bottom:2px solid #c69d35;
+ text-align:center;
+}
+header h1{color:#e5bd49;font-size:18px;letter-spacing:2px}
+header p{font-size:11px;color:#aaa}
+#wrap{
+ display:flex;
+ height:calc(100vh - 52px);
+ max-width:1200px;
+ margin:0 auto;
+}
+#gameArea{
+ flex:1;
+ display:flex;
+ flex-direction:column;
+ min-width:0;
+}
+#hud{
+ display:flex;
+ flex-wrap:wrap;
+ justify-content:space-around;
+ background:#15221f;
+ padding:6px;
+ font-size:12px;
+ gap:4px;
+}
+.bar{width:100px;height:10px;background:#333;margin:2px auto}
+.fill{height:100%;background:#36c36c}
+.red{background:#e04444}
+canvas{
+ display:block;
+ width:100%;
+ max-width:800px;
+ height:auto;
+ margin:0 auto;
+ background:#26372d;
+ border:2px solid #b68c29;
+ image-rendering:pixelated;
+}
+#sidePanel{
+ width:200px;
+ background:#15221f;
+ border-left:2px solid #c69d35;
+ padding:10px;
+ overflow-y:auto;
+ flex-shrink:0;
+}
+#sidePanel h3{color:#e5bd49;font-size:14px;margin-bottom:8px}
+#sidePanel button{
+ width:100%;
+ margin:4px 0;
+ padding:8px;
+ background:#b68c29;
+ border:1px solid #e6c45d;
+ color:#000;
+ font-weight:bold;
+ cursor:pointer;
+ font-size:12px;
+}
+#sidePanel button:hover{background:#f0d26b}
+#sidePanel button:disabled{opacity:.4;cursor:not-allowed}
+.side-info{font-size:11px;color:#aaa;margin:6px 0;line-height:1.4}
+.gold{color:#e5bd49}
+.hidden{display:none!important}
+.screen{
+ position:fixed;inset:0;z-index:20;
+ background:rgba(3,8,12,.97);
+ display:flex;justify-content:center;align-items:center;
+ padding:12px;overflow:auto;
+}
+.box{
+ width:100%;max-width:520px;padding:20px;
+ background:#17231f;border:2px solid #c69d35;text-align:center;
+}
+.box h1{color:#e5bd49;font-size:20px}
+.box h2{color:#e5bd49;font-size:15px;margin:8px 0}
+.option{
+ display:inline-block;background:#263a32;padding:10px 14px;margin:4px;
+ border:1px solid #a68a40;cursor:pointer;font-size:13px;
+}
+.option.selected{background:#a77d25;color:#000}
+button{
+ background:#b68c29;border:1px solid #e6c45d;color:#000;
+ padding:10px 16px;margin:5px;cursor:pointer;font-weight:bold;font-size:13px;
+}
+button:hover{background:#f0d26b}
+button:disabled{opacity:.4}
+.shop-item{background:#26372d;padding:10px;margin:6px 0;border:1px solid #58664c;text-align:left;font-size:13px}
+.small{color:#aaa;font-size:11px}
+#statusLine{font-size:11px;color:#4caf50;padding:2px 8px;background:#111;text-align:center}
+#musicControls{
+ position:fixed;bottom:6px;right:6px;z-index:5;
+ background:#17231f;border:1px solid #c69d35;padding:6px;border-radius:4px;
+ max-width:220px;font-size:11px;
+}
+#musicControls input{width:100%;padding:4px;margin:3px 0;background:#0e1614;border:1px solid #c69d35;color:#fff;font-size:11px}
+#controlsHint{font-size:10px;color:#888;text-align:center;padding:4px}
+@media(max-width:700px){
+ #sidePanel{width:140px;padding:6px}
+ #sidePanel h3{font-size:12px}
+}
+</style>
+</head>
+<body>
+<header>
+ <h1>PEPE: OPERACIÓN SOMBRA</h1>
+ <p>CAMPAÑA 2045 — Optimizado gama baja</p>
+</header>
+
+<div id="wrap">
+ <div id="gameArea">
+  <div id="hud" class="hidden">
+   <div>PEPE <div class="bar"><div id="healthBar" class="fill"></div></div><span id="healthText">100</span></div>
+   <div>ENE <div class="bar"><div id="enemyBar" class="fill red"></div></div><span id="enemyText">--</span></div>
+   <div class="gold">$<span id="money">100</span></div>
+   <div>ARMA: <span id="weaponName">Pistola</span></div>
+   <div>NIV <span id="levelNumber">1</span> · PTS <span id="score">0</span></div>
+  </div>
+  <div id="statusLine" class="hidden"></div>
+  <canvas id="game" width="640" height="400"></canvas>
+  <p id="controlsHint">WASD mover · Mouse apuntar · Clic disparar · 1-4 armas</p>
+  <div id="gameButtons" class="hidden" style="text-align:center;padding:4px">
+   <button onclick="pausar()">PAUSAR</button>
+   <button onclick="abrirTienda()">ARSENAL</button>
+   <button id="btnSonido" onclick="toggleSonido()">🔊 SONIDO</button>
+  </div>
+ </div>
+
+ <div id="sidePanel" class="hidden">
+  <h3>🗼 TORRES</h3>
+  <p class="side-info">Coloca torres que disparan solas. Coste: <span class="gold">$1000</span></p>
+  <button id="btnTorre" onclick="toggleModoTorres()">COLOCAR TORRE ($1000)</button>
+  <p class="side-info" id="towerCount">Torres: 0</p>
+  <hr style="border-color:#444;margin:10px 0">
+  <h3>⚡ POWER-UPS</h3>
+  <p class="side-info" style="color:#4caf50">● Verde → Perro katana</p>
+  <p class="side-info" style="color:#ffeb3b">● Amarillo → Velocidad ×2 (60s)</p>
+  <p class="side-info" style="color:#9e9e9e">● Gris → Sierras (1 hora)</p>
+  <p class="side-info" style="color:#ce93d8">● Morado → Ayudantes armados</p>
+  <hr style="border-color:#444;margin:10px 0">
+  <h3>🦖 JEFES</h3>
+  <p class="side-info">Rex cada 2 min · Carnotauro cada 5 min</p>
+  <hr style="border-color:#444;margin:10px 0">
+  <h3>💥 ANIQUILADOR</h3>
+  <p class="side-info" id="aniquInfo">Mata todos los zombies. Coste actual: $100000</p>
+  <button id="btnAniqu" onclick="comprarAniquilador()">COMPRAR ANIQUILADOR</button>
+ </div>
+</div>
+
+<div id="musicControls" class="hidden">
+ <div class="gold">MÚSICA YT</div>
+ <input type="text" id="ytUrlGame" placeholder="URL YouTube...">
+ <button onclick="cargarMusica('ytUrlGame','ytFrameGame')" style="padding:4px 8px;font-size:11px">CARGAR</button>
+ <button onclick="detenerMusica('ytFrameGame')" style="padding:4px 8px;font-size:11px">STOP</button>
+ <iframe id="ytFrameGame" allow="autoplay" style="width:100%;height:60px;border:none;display:none"></iframe>
+</div>
+
+<!-- MENU -->
+<div id="menu" class="screen">
+ <div class="box">
+  <h1>PEPE: OPERACIÓN SOMBRA</h1>
+  <h2>LA GUERRA POR NUEVA ESPERANZA</h2>
+  <p id="story" class="small" style="margin:10px 0;line-height:1.5">Año 2045. BLACK ZERO conquistó Nueva Esperanza. Pepe debe recuperarla.</p>
+  <h3 style="margin:8px 0">DIFICULTAD</h3>
+  <div>
+   <div class="option selected" onclick="seleccionarDificultad(0,this)">FÁCIL</div>
+   <div class="option" onclick="seleccionarDificultad(1,this)">MEDIO</div>
+   <div class="option" onclick="seleccionarDificultad(2,this)">DIFÍCIL</div>
+  </div>
+  <p id="difficultyText" class="small">Enemigos más lentos.</p>
+  <div style="margin:12px 0">
+   <input type="text" id="ytUrlMenu" placeholder="URL YouTube (opcional)" style="width:90%;padding:6px;background:#0e1614;border:1px solid #c69d35;color:#fff">
+   <br>
+   <button onclick="cargarMusica('ytUrlMenu','ytFrameMenu')" style="font-size:12px">CARGAR MÚSICA</button>
+   <iframe id="ytFrameMenu" allow="autoplay" style="width:100%;max-width:320px;height:120px;margin-top:6px;display:none;border:none"></iframe>
+  </div>
+  <button onclick="nuevaCampana()">INICIAR</button>
+  <button onclick="mostrarTiendaMenu()">ARSENAL</button>
+ </div>
+</div>
+
+<div id="shop" class="screen hidden">
+ <div class="box">
+  <h1 class="gold">ARSENAL</h1>
+  <h3>DINERO: $<span id="shopMoney">100</span></h3>
+  <div id="shopItems" style="max-height:50vh;overflow-y:auto"></div>
+  <button onclick="volverDeTienda()">VOLVER</button>
+ </div>
+</div>
+
+<div id="pause" class="screen hidden">
+ <div class="box">
+  <h1>PAUSA</h1>
+  <button onclick="reanudar()">CONTINUAR</button>
+  <button onclick="abrirTienda()">ARSENAL</button>
+  <button onclick="volverAlMenu()">MENÚ</button>
+ </div>
+</div>
+
+<div id="result" class="screen hidden">
+ <div class="box">
+  <h1 id="resultTitle" class="gold">MISIÓN</h1>
+  <p id="resultText"></p>
+  <button onclick="continuarNivel()">SIGUIENTE</button>
+  <button onclick="abrirTiendaResultado()">ARSENAL</button>
+ </div>
+</div>
+
+<script>
+/* ====== OPTIMIZADO GAMA BAJA ====== */
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d",{alpha:false}); // sin alpha = más rápido
+const $=id=>document.getElementById(id);
+
+// Resolución baja intencional para laptops débiles
+const W=640,H=400;
+canvas.width=W;canvas.height=H;
+
+let pantalla="menu",dificultad=0,nivel=1,puntos=0,dinero=100;
+let eliminados=0,reloj=0,ultimoTiempo=0,frame=0;
+let siguienteOleadaP=10000,siguienteOleadaG=60000;
+let siguienteRex=120000,siguienteCarno=300000;
+let disparo=false,ultimoDisparo=0;
+let teclas={},mouse={x:W/2,y:H/2};
+let enemigos=[],balas=[],bolasFuego=[],torres=[],ayudantes=[];
+let jefe=null,carno=null,perro=null;
+let modoTorres=false;
+let velocidadBoostHasta=0,sierrasHasta=0;
+let baseVel=2.8;
+let tiendaOrigen="menu";
+let aniquiladorPrecio=100000;
+let aniquiladorHasta=0; // 0 = no activo, -1 = permanente
+let aniquiladorPermanente=false;
+
+// Cap de entidades para no matar la CPU
+const MAX_ENEMIGOS=45;
+const MAX_BALAS=60;
+const MAX_AYUDANTES=4;
+
+let pepe={x:W/2,y:H/2,vida:100,vidaMax:100,velocidad:2.8,dano:1,nivel:1,anim:0};
+
+const niveles=[
+ ["LA INVASIÓN","BLACK ZERO tomó las calles.",5],
+ ["CALLES PERDIDAS","Distrito comercial.",7],
+ ["EL HOSPITAL","Supervivientes necesitan ayuda.",9],
+ ["BASE SECRETA","Documentos ocultos.",10],
+ ["EL DINOSAURIO","Dinosaurio mecánico!",1],
+ ["CONTRATAQUE","Nueva ofensiva.",10],
+ ["EL PUENTE","Recupera el puente.",12],
+ ["EL LABORATORIO","Origen de las criaturas.",13],
+ ["LA FORTALEZA","Fortaleza cercana.",15],
+ ["OPERACIÓN FINAL","Dinosaurio definitivo!",1]
+];
+
+const armas=[
+ {nombre:"Pistola",precio:0,dano:1,vel:280,comprada:true,color:"#888",largo:22},
+ {nombre:"Rifle",precio:150,dano:2,vel:200,comprada:false,color:"#4a6",largo:28},
+ {nombre:"Rifle Avanzado",precio:350,dano:4,vel:150,comprada:false,color:"#48a",largo:32},
+ {nombre:"Lanzador",precio:700,dano:8,vel:420,comprada:false,color:"#a84",largo:26},
+ {nombre:"Aniquilador",precio:100000,dano:9999,vel:100,comprada:false,color:"#f44",largo:36,especial:true}
+];
+let armaActual=0;
+
+const mejoras=[
+ {nombre:"Chaleco (+30 vida)",precio:100,comprada:false},
+ {nombre:"Botas (+1 vel)",precio:120,comprada:false},
+ {nombre:"Entrenamiento (+1 daño)",precio:180,comprada:false},
+ {nombre:"Vida máx (+50)",precio:150,comprada:false}
+];
+
+/* ========== SONIDOS LIGEROS (Web Audio, sin archivos) ========== */
+let audioCtx=null;
+let sonidoOn=true;
+let lastHurtSound=0;
+let lastKillSound=0;
+
+function initAudio(){
+ if(audioCtx)return;
+ try{
+  audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+ }catch(e){sonidoOn=false}
+}
+function ensureAudio(){
+ if(!audioCtx)initAudio();
+ if(audioCtx&&audioCtx.state==="suspended")audioCtx.resume();
+}
+
+function beep(freq,dur,type,vol,slide){
+ if(!sonidoOn)return;
+ ensureAudio();
+ if(!audioCtx)return;
+ try{
+  const t=audioCtx.currentTime;
+  const o=audioCtx.createOscillator();
+  const g=audioCtx.createGain();
+  o.type=type||"square";
+  o.frequency.setValueAtTime(freq,t);
+  if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(20,freq*slide),t+dur);
+  g.gain.setValueAtTime(vol||0.08,t);
+  g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+  o.connect(g);g.connect(audioCtx.destination);
+  o.start(t);o.stop(t+dur+0.02);
+ }catch(e){}
+}
+
+function noiseBurst(dur,vol){
+ if(!sonidoOn||!audioCtx)return;
+ try{
+  const t=audioCtx.currentTime;
+  const bufferSize=audioCtx.sampleRate*Math.min(dur,0.3)|0;
+  const buffer=audioCtx.createBuffer(1,bufferSize,audioCtx.sampleRate);
+  const data=buffer.getChannelData(0);
+  for(let i=0;i<bufferSize;i++)data[i]=(Math.random()*2-1)*(1-i/bufferSize);
+  const src=audioCtx.createBufferSource();
+  const g=audioCtx.createGain();
+  src.buffer=buffer;
+  g.gain.setValueAtTime(vol||0.06,t);
+  g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+  src.connect(g);g.connect(audioCtx.destination);
+  src.start(t);
+ }catch(e){}
+}
+
+function sndDisparo(){beep(180+Math.random()*40,0.06,"square",0.07,0.4)}
+function sndAniquilador(){beep(80,0.4,"sawtooth",0.12,0.3);setTimeout(()=>beep(120,0.3,"sawtooth",0.1,2),80)}
+function sndHit(){
+ const now=performance.now();
+ if(now-lastKillSound<40)return;
+ lastKillSound=now;
+ beep(320+Math.random()*80,0.05,"triangle",0.05,0.5);
+}
+function sndKill(){beep(150,0.08,"square",0.06,0.3);beep(90,0.1,"triangle",0.04,0.5)}
+function sndHurt(){
+ const now=performance.now();
+ if(now-lastHurtSound<200)return;
+ lastHurtSound=now;
+ beep(120,0.12,"sawtooth",0.09,0.5);
+}
+function sndPowerUp(){beep(400,0.08,"sine",0.08,1.5);setTimeout(()=>beep(600,0.1,"sine",0.07,1.2),70)}
+function sndBoss(){beep(60,0.35,"sawtooth",0.11,0.7);noiseBurst(0.25,0.05)}
+function sndTorre(){beep(200,0.1,"square",0.07);beep(280,0.12,"triangle",0.05)}
+function sndPerro(){beep(500,0.06,"square",0.05,1.3)}
+function sndGameOver(){beep(200,0.2,"sawtooth",0.1,0.4);setTimeout(()=>beep(100,0.35,"sawtooth",0.1,0.3),150)}
+function sndVictoria(){beep(400,0.1,"sine",0.08);setTimeout(()=>beep(500,0.1,"sine",0.08),100);setTimeout(()=>beep(600,0.2,"sine",0.09),200)}
+function sndClick(){beep(600,0.04,"square",0.04)}
+function sndSierras(){noiseBurst(0.15,0.04);beep(90,0.2,"sawtooth",0.05,1.5)}
+
+function toggleSonido(){
+ sonidoOn=!sonidoOn;
+ const btn=$("btnSonido");
+ if(btn)btn.innerText=sonidoOn?"🔊 SONIDO":"🔇 MUTE";
+ if(sonidoOn){ensureAudio();sndClick()}
+}
+
+function seleccionarDificultad(n,el){
+ dificultad=n;
+ document.querySelectorAll(".option").forEach(x=>x.classList.remove("selected"));
+ el.classList.add("selected");
+ $("difficultyText").innerText=["Más lentos.","Equilibrado.","¡SUPER rápidos!"][n];
+}
+
+document.addEventListener("keydown",e=>{
+ const k=e.key.toLowerCase();
+ teclas[k]=true;
+ if(e.key==="Escape"){if(pantalla==="game")pausar();else if(pantalla==="pause")reanudar()}
+ if(k==="t"&&pantalla==="game")toggleModoTorres();
+ if(pantalla==="game"&&k>="1"&&k<="4"){
+  const i=+k-1;
+  if(armas[i]&&armas[i].comprada){armaActual=i;actualizarHUD()}
+ }
+});
+document.addEventListener("keyup",e=>{teclas[e.key.toLowerCase()]=false});
+canvas.addEventListener("mousemove",e=>{
+ const r=canvas.getBoundingClientRect();
+ mouse.x=(e.clientX-r.left)*W/r.width;
+ mouse.y=(e.clientY-r.top)*H/r.height;
+});
+canvas.addEventListener("mousedown",()=>{
+ ensureAudio();
+ if(modoTorres&&pantalla==="game"){colocarTorre(mouse.x,mouse.y);return}
+ disparo=true;
+});
+window.addEventListener("mouseup",()=>disparo=false);
+
+function ocultarPantallas(){["menu","shop","pause","result"].forEach(id=>$(id).classList.add("hidden"))}
+
+function guardar(){
+ localStorage.setItem("pepeOpt",JSON.stringify({
+  dinero,puntos,armaActual,
+  armas:armas.map(a=>a.comprada),
+  mejoras:mejoras.map(m=>m.comprada),
+  vidaMax:pepe.vidaMax,velocidad:pepe.velocidad,dano:pepe.dano,nivelPepe:pepe.nivel,
+  aniquiladorPrecio,aniquiladorPermanente
+ }));
+}
+function cargar(){
+ try{
+  const d=JSON.parse(localStorage.getItem("pepeOpt"));
+  if(!d)return;
+  dinero=d.dinero??100;puntos=d.puntos??0;armaActual=d.armaActual??0;
+  pepe.vidaMax=d.vidaMax??100;pepe.velocidad=d.velocidad??2.8;baseVel=pepe.velocidad;
+  pepe.dano=d.dano??1;pepe.nivel=d.nivelPepe??1;
+  aniquiladorPrecio=d.aniquiladorPrecio??100000;
+  aniquiladorPermanente=!!d.aniquiladorPermanente;
+  if(aniquiladorPermanente){armas[4].comprada=true;aniquiladorHasta=-1}
+  if(Array.isArray(d.armas))armas.forEach((a,i)=>{if(i<4)a.comprada=!!d.armas[i]});
+  if(Array.isArray(d.mejoras))mejoras.forEach((m,i)=>m.comprada=!!d.mejoras[i]);
+  if(!armas[armaActual]?.comprada)armaActual=0;
+ }catch(e){}
+}
+cargar();baseVel=pepe.velocidad;
+
+function actualizarHUD(){
+ $("healthBar").style.width=Math.max(0,pepe.vida/pepe.vidaMax*100)+"%";
+ $("healthText").innerText=Math.ceil(pepe.vida)+"/"+pepe.vidaMax;
+ $("money").innerText=dinero;
+ $("score").innerText=puntos;
+ $("levelNumber").innerText=nivel;
+ $("weaponName").innerText=armas[armaActual].nombre;
+ const e=carno||jefe||enemigos[0];
+ if(e){
+  $("enemyBar").style.width=Math.max(0,e.vida/e.vidaMax*100)+"%";
+  $("enemyText").innerText=Math.ceil(e.vida);
+ }else{$("enemyBar").style.width="0%";$("enemyText").innerText="--"}
+ $("towerCount").innerText="Torres: "+torres.length;
+
+ // Status
+ const ahora=performance.now();
+ let st=[];
+ if(velocidadBoostHasta>ahora)st.push("⚡VEL "+Math.ceil((velocidadBoostHasta-ahora)/1000)+"s");
+ if(sierrasHasta>ahora)st.push("⚙️SIERRAS "+Math.ceil((sierrasHasta-ahora)/60000)+"m");
+ if(perro)st.push("🐕KIBA");
+ if(ayudantes.length)st.push("👥"+ayudantes.length);
+ if(aniquiladorHasta===-1)st.push("💀ANIQU PERMA");
+ else if(aniquiladorHasta>ahora)st.push("💀ANIQU "+Math.ceil((aniquiladorHasta-ahora)/60000)+"m");
+ $("statusLine").innerText=st.join(" · ");
+ $("statusLine").classList.toggle("hidden",!st.length);
+
+ // Aniquilador UI
+ if(aniquiladorPermanente){
+  $("aniquInfo").innerText="PERMANENTE — ya es tuyo para siempre";
+  $("btnAniqu").disabled=true;
+  $("btnAniqu").innerText="YA POSEÍDO";
+ }else{
+  $("aniquInfo").innerText="Mata TODOS los zombies. Coste: $"+aniquiladorPrecio+(aniquiladorPrecio>=800000?" (luego permanente)":"");
+  $("btnAniqu").disabled=dinero<aniquiladorPrecio;
+  $("btnAniqu").innerText="COMPRAR ($"+aniquiladorPrecio+")";
+ }
+}
+
+function nuevaCampana(){ensureAudio();nivel=1;puntos=0;iniciarNivel()}
+function iniciarNivel(){
+ ensureAudio();
+ ocultarPantallas();
+ pantalla="game";
+ $("hud").classList.remove("hidden");
+ $("gameButtons").classList.remove("hidden");
+ $("sidePanel").classList.remove("hidden");
+ $("musicControls").classList.remove("hidden");
+ pepe.x=W/2;pepe.y=H/2;pepe.vida=pepe.vidaMax;pepe.velocidad=baseVel;
+ enemigos=[];balas=[];bolasFuego=[];torres=[];ayudantes=[];
+ jefe=null;carno=null;perro=null;modoTorres=false;
+ velocidadBoostHasta=0;sierrasHasta=0;
+ // Aniquilador temporal se mantiene si queda tiempo
+ eliminados=0;reloj=0;ultimoTiempo=0;
+ siguienteOleadaP=10000;siguienteOleadaG=60000;
+ siguienteRex=120000;siguienteCarno=300000;frame=0;
+ $("story").innerText=niveles[nivel-1][1];
+ actualizarHUD();
+}
+
+function velZombie(){
+ const b=0.65+nivel*0.015;
+ return dificultad===0?b*0.85:dificultad===1?b*1.4:b*2.1;
+}
+
+function crearEnemigo(tipo="normal"){
+ if(enemigos.length>=MAX_ENEMIGOS)return;
+ let lado=frame%4;
+ let vida=22+dificultad*12+nivel*2;
+ if(tipo==="verde")vida=Math.floor(vida*1.35);
+ if(tipo==="amarillo")vida=Math.floor(vida*1.15);
+ if(tipo==="gris")vida=Math.floor(vida*1.5);
+ if(tipo==="morado")vida=Math.floor(vida*1.3);
+ enemigos.push({
+  x:lado===0?8:lado===1?W-8:Math.random()*W,
+  y:lado===2?8:lado===3?H-8:Math.random()*H,
+  vida,vidaMax:vida,
+  velocidad:velZombie()*(tipo==="amarillo"?1.2:1),
+  tipo,anim:Math.random()*10,fase:Math.random()*6.28
+ });
+}
+
+function crearOleada(n){
+ for(let i=0;i<n;i++){
+  let tipo="normal";
+  const r=Math.random();
+  if(r<0.035)tipo="verde";
+  else if(r<0.07)tipo="amarillo";
+  else if(r<0.1)tipo="gris";
+  else if(r<0.13)tipo="morado";
+  crearEnemigo(tipo);
+ }
+}
+
+function crearRex(){
+ const mv=dificultad===0?0.8:dificultad===1?1.3:1.9;
+ jefe={
+  x:W/2,y:60,
+  vida:350+dificultad*150+(nivel-5)*30,
+  vidaMax:350+dificultad*150+(nivel-5)*30,
+  ataque:0,velocidad:0.65*mv,anim:0
+ };
+ sndBoss();
+}
+function crearCarno(){
+ const mv=dificultad===0?0.75:dificultad===1?1.2:1.7;
+ const baseVida=350+dificultad*150+(nivel-5)*30;
+ carno={
+  x:W/2,y:50,
+  vida:baseVida*2,
+  vidaMax:baseVida*2,
+  ataque:0,velocidad:0.7*mv,anim:0
+ };
+ sndBoss();
+}
+
+function disparar(){
+ const arma=armas[armaActual];
+ if(Date.now()-ultimoDisparo<arma.vel)return;
+ ultimoDisparo=Date.now();
+ if(balas.length>=MAX_BALAS)balas.shift();
+ const a=Math.atan2(mouse.y-pepe.y,mouse.x-pepe.x);
+ let dmg=arma.dano+pepe.dano;
+ const aniqActivo=arma.especial||((aniquiladorHasta===-1||aniquiladorHasta>performance.now())&&armaActual===4);
+ if(aniqActivo)dmg=9999;
+ balas.push({x:pepe.x,y:pepe.y,vx:Math.cos(a)*9,vy:Math.sin(a)*9,dano:dmg,usada:false});
+ if(aniqActivo)sndAniquilador();else sndDisparo();
+}
+
+function lanzarFuego(ent){
+ if(!ent||ent.ataque>0)return;
+ const a=Math.atan2(pepe.y-ent.y,pepe.x-ent.x);
+ bolasFuego.push({x:ent.x+Math.cos(a)*30,y:ent.y+Math.sin(a)*30,vx:Math.cos(a)*3.2,vy:Math.sin(a)*3.2,vida:150});
+ ent.ataque=90;
+}
+
+/* TORRES */
+function toggleModoTorres(){
+ if(pantalla!=="game")return;
+ modoTorres=!modoTorres;
+ $("btnTorre").style.background=modoTorres?"#4caf50":"";
+ $("btnTorre").innerText=modoTorres?"CLIC EN MAPA (cancelar=T)":"COLOCAR TORRE ($1000)";
+}
+function colocarTorre(x,y){
+ if(dinero<1000){alert("Necesitas $1000");return}
+ if(Math.hypot(x-pepe.x,y-pepe.y)<40){alert("Muy cerca de Pepe");return}
+ for(const t of torres)if(Math.hypot(x-t.x,y-t.y)<55){alert("Muy cerca de otra torre");return}
+ if(x<30||x>W-30||y<30||y>H-30){alert("Más al centro");return}
+ dinero-=1000;
+ torres.push({x,y,rango:130,dano:3+Math.floor(nivel/2),cd:0});
+ sndTorre();
+ guardar();actualizarHUD();
+}
+function actualizarTorres(){
+ const ahora=Date.now();
+ for(const t of torres){
+  if(ahora-t.cd<800)continue;
+  let best=null,bd=t.rango;
+  for(const e of enemigos){const d=Math.hypot(e.x-t.x,e.y-t.y);if(d<bd){bd=d;best=e}}
+  if(jefe){const d=Math.hypot(jefe.x-t.x,jefe.y-t.y);if(d<bd){bd=d;best=jefe}}
+  if(carno){const d=Math.hypot(carno.x-t.x,carno.y-t.y);if(d<bd){bd=d;best=carno}}
+  if(best){
+   t.cd=ahora;
+   if(balas.length<MAX_BALAS){
+    const a=Math.atan2(best.y-t.y,best.x-t.x);
+    balas.push({x:t.x,y:t.y,vx:Math.cos(a)*7,vy:Math.sin(a)*7,dano:t.dano,usada:false,torre:true});
+   }
+  }
+ }
+}
+
+/* PERRO */
+function invocarPerro(){
+ if(perro)return;
+ perro={x:pepe.x-25,y:pepe.y,vida:70,vidaMax:70,vel:3.5,dano:5,cd:0,ang:0,anim:0};
+ sndPerro();
+ sndPowerUp();
+}
+function actualizarPerro(){
+ if(!perro)return;
+ const dx=pepe.x-perro.x,dy=pepe.y-perro.y,d=Math.hypot(dx,dy);
+ if(d>40){perro.x+=dx/d*perro.vel;perro.y+=dy/d*perro.vel}
+ perro.anim+=0.2;
+ let obj=null,md=65;
+ for(const e of enemigos){const dd=Math.hypot(e.x-perro.x,e.y-perro.y);if(dd<md){md=dd;obj=e}}
+ if(jefe){const dd=Math.hypot(jefe.x-perro.x,jefe.y-perro.y);if(dd<md+15){md=dd;obj=jefe}}
+ if(carno){const dd=Math.hypot(carno.x-perro.x,carno.y-perro.y);if(dd<md+15){md=dd;obj=carno}}
+ if(obj&&perro.cd<=0){
+  obj.vida-=perro.dano;perro.cd=22;perro.ang=Math.atan2(obj.y-perro.y,obj.x-perro.x);
+  if(obj.vida<=0&&!obj.muerto&&obj!==jefe&&obj!==carno){obj.muerto=true;eliminados++;puntos+=20;dinero+=25}
+ }
+ if(perro.cd>0)perro.cd--;
+ if(perro.vida<=0)perro=null;
+}
+
+/* AYUDANTES (power-up morado) */
+function invocarAyudantes(){
+ const n=Math.min(2,MAX_AYUDANTES-ayudantes.length);
+ for(let i=0;i<n;i++){
+  ayudantes.push({
+   x:pepe.x+(Math.random()-0.5)*60,
+   y:pepe.y+(Math.random()-0.5)*60,
+   vida:50,vidaMax:50,vel:2.6,dano:3,cd:0,anim:0,ang:0
+  });
+ }
+}
+function actualizarAyudantes(){
+ for(let i=ayudantes.length-1;i>=0;i--){
+  const a=ayudantes[i];
+  a.anim+=0.15;
+  // Seguir a pepe a distancia
+  const dx=pepe.x-a.x,dy=pepe.y-a.y,d=Math.hypot(dx,dy);
+  if(d>70){a.x+=dx/d*a.vel;a.y+=dy/d*a.vel}
+  // Disparar a enemigos
+  if(a.cd<=0){
+   let obj=null,md=180;
+   for(const e of enemigos){const dd=Math.hypot(e.x-a.x,e.y-a.y);if(dd<md){md=dd;obj=e}}
+   if(obj&&balas.length<MAX_BALAS){
+    const ang=Math.atan2(obj.y-a.y,obj.x-a.x);
+    a.ang=ang;a.cd=35;
+    balas.push({x:a.x,y:a.y,vx:Math.cos(ang)*8,vy:Math.sin(ang)*8,dano:a.dano,usada:false});
+   }
+  }
+  if(a.cd>0)a.cd--;
+  if(a.vida<=0)ayudantes.splice(i,1);
+ }
+}
+
+/* SIERRAS (power-up gris) */
+function aplicarSierras(){
+ // Daño a enemigos cercanos a Pepe
+ if(sierrasHasta<=performance.now())return;
+ for(const e of enemigos){
+  if(Math.hypot(e.x-pepe.x,e.y-pepe.y)<55){
+   e.vida-=0.35; // daño por frame ~ suave
+   if(e.vida<=0&&!e.muerto){
+    e.muerto=true;eliminados++;puntos+=20;dinero+=25;
+    if(e.tipo==="verde"){invocarPerro();puntos+=40;dinero+=30}
+    if(e.tipo==="amarillo"){velocidadBoostHasta=performance.now()+60000;puntos+=30}
+    if(e.tipo==="gris"){sierrasHasta=performance.now()+3600000;puntos+=50}
+    if(e.tipo==="morado"){invocarAyudantes();puntos+=45}
+   }
+  }
+ }
+}
+
+/* ANIQUILADOR */
+function comprarAniquilador(){
+ if(aniquiladorPermanente)return;
+ if(dinero<aniquiladorPrecio){alert("Necesitas $"+aniquiladorPrecio);return}
+ dinero-=aniquiladorPrecio;
+ armas[4].comprada=true;
+ armaActual=4;
+ sndAniquilador();
+
+ if(aniquiladorPrecio>=800000){
+  aniquiladorPermanente=true;
+  aniquiladorHasta=-1;
+  alert("¡ANIQUILADOR PERMANENTE! Es tuyo para siempre.");
+ }else{
+  aniquiladorHasta=performance.now()+30*60*1000;
+  aniquiladorPrecio=Math.min(800000,aniquiladorPrecio*2);
+  alert("Aniquilador activado por 30 minutos. Próximo coste: $"+aniquiladorPrecio);
+ }
+ enemigos.forEach(e=>{e.vida=0;e.muerto=true;eliminados++;puntos+=15;dinero+=15});
+ enemigos=[];
+ guardar();actualizarHUD();
+}
+
+/* LOOP */
+function actualizar(){
+ if(pantalla!=="game")return;
+ frame++;
+ const ahora=performance.now();
+ if(!ultimoTiempo)ultimoTiempo=ahora;
+ const delta=Math.min(ahora-ultimoTiempo,50); // cap delta
+ ultimoTiempo=ahora;
+ reloj+=delta;
+
+ // Velocidad
+ pepe.velocidad=(velocidadBoostHasta>ahora)?baseVel*2:baseVel;
+ pepe.anim+=pepe.velocidad*0.15;
+
+ // Movimiento
+ let dx=0,dy=0;
+ if(teclas.w)dy--;if(teclas.s)dy++;if(teclas.a)dx--;if(teclas.d)dx++;
+ const l=Math.hypot(dx,dy);
+ if(l){pepe.x+=dx/l*pepe.velocidad;pepe.y+=dy/l*pepe.velocidad}
+ pepe.x=Math.max(12,Math.min(W-12,pepe.x));
+ pepe.y=Math.max(12,Math.min(H-12,pepe.y));
+
+ if(disparo&&!modoTorres)disparar();
+
+ // Aniquilador temporal expiró
+ if(aniquiladorHasta>0&&aniquiladorHasta<ahora&&!aniquiladorPermanente){
+  aniquiladorHasta=0;
+  if(armaActual===4)armaActual=0;
+  armas[4].comprada=false;
+ }
+
+ // Oleadas
+ while(reloj>=siguienteOleadaP){crearOleada(2);siguienteOleadaP+=10000}
+ while(reloj>=siguienteOleadaG){crearOleada(12);siguienteOleadaG+=60000} // 12 en vez de 20 para rendimiento
+ if(reloj>=siguienteRex&&!jefe){crearRex();siguienteRex+=120000}
+ if(reloj>=siguienteCarno&&!carno){crearCarno();siguienteCarno+=300000}
+
+ // Balas
+ for(const b of balas){b.x+=b.vx;b.y+=b.vy}
+
+ // Enemigos
+ for(const e of enemigos){
+  e.anim+=0.12;e.fase+=0.1;
+  const a=Math.atan2(pepe.y-e.y,pepe.x-e.x);
+  e.x+=Math.cos(a)*e.velocidad;e.y+=Math.sin(a)*e.velocidad;
+  if(Math.hypot(pepe.x-e.x,pepe.y-e.y)<20&&frame%45===0){pepe.vida-=2+dificultad*2;sndHurt()}
+  if(perro&&Math.hypot(perro.x-e.x,perro.y-e.y)<18&&frame%40===0)perro.vida-=1+dificultad;
+  for(const ay of ayudantes)if(Math.hypot(ay.x-e.x,ay.y-e.y)<18&&frame%40===0)ay.vida-=1;
+  for(const b of balas){
+   if(!b.usada&&Math.hypot(b.x-e.x,b.y-e.y)<16){e.vida-=b.dano;b.usada=true;sndHit()}
+  }
+  if(e.vida<=0&&!e.muerto){
+   e.muerto=true;eliminados++;puntos+=20;dinero+=25;sndKill();
+   if(e.tipo==="verde"){invocarPerro();puntos+=50;dinero+=40}
+   if(e.tipo==="amarillo"){velocidadBoostHasta=ahora+60000;puntos+=40;dinero+=30;sndPowerUp()}
+   if(e.tipo==="gris"){sierrasHasta=ahora+3600000;puntos+=60;dinero+=50;sndSierras()}
+   if(e.tipo==="morado"){invocarAyudantes();puntos+=55;dinero+=45;sndPowerUp()}
+  }
+ }
+ enemigos=enemigos.filter(e=>!e.muerto);
+
+ // Rex
+ if(jefe){
+  jefe.anim+=0.08;
+  const a=Math.atan2(pepe.y-jefe.y,pepe.x-jefe.x);
+  jefe.x+=Math.cos(a)*jefe.velocidad;jefe.y+=Math.sin(a)*jefe.velocidad;
+  jefe.x=Math.max(30,Math.min(W-30,jefe.x));jefe.y=Math.max(30,Math.min(H-30,jefe.y));
+  if(jefe.ataque>0)jefe.ataque--;else lanzarFuego(jefe);
+  if(Math.hypot(pepe.x-jefe.x,pepe.y-jefe.y)<40&&frame%35===0){pepe.vida-=4+dificultad*2;sndHurt()}
+  for(const b of balas)if(!b.usada&&Math.hypot(b.x-jefe.x,b.y-jefe.y)<32){jefe.vida-=b.dano;b.usada=true;sndHit()}
+  if(jefe.vida<=0){dinero+=400;puntos+=400;jefe=null;sndVictoria()}
+ }
+
+ // Carnotauro
+ if(carno){
+  carno.anim+=0.1;
+  const a=Math.atan2(pepe.y-carno.y,pepe.x-carno.x);
+  carno.x+=Math.cos(a)*carno.velocidad;carno.y+=Math.sin(a)*carno.velocidad;
+  carno.x=Math.max(30,Math.min(W-30,carno.x));carno.y=Math.max(30,Math.min(H-30,carno.y));
+  if(carno.ataque>0)carno.ataque--;else lanzarFuego(carno);
+  if(Math.hypot(pepe.x-carno.x,pepe.y-carno.y)<48&&frame%30===0){pepe.vida-=7+dificultad*3;sndHurt()}
+  for(const b of balas)if(!b.usada&&Math.hypot(b.x-carno.x,b.y-carno.y)<36){carno.vida-=b.dano;b.usada=true;sndHit()}
+  if(carno.vida<=0){dinero+=800;puntos+=800;carno=null;sndVictoria()}
+ }
+
+ // Bolas fuego
+ for(const b of bolasFuego){
+  b.x+=b.vx;b.y+=b.vy;b.vida--;
+  if(Math.hypot(pepe.x-b.x,pepe.y-b.y)<18&&!b.hit){pepe.vida-=10+dificultad*4;b.hit=true;sndHurt()}
+ }
+ bolasFuego=bolasFuego.filter(b=>b.vida>0&&!b.hit&&b.x>-20&&b.x<W+20&&b.y>-20&&b.y<H+20);
+ balas=balas.filter(b=>!b.usada&&b.x>0&&b.x<W&&b.y>0&&b.y<H);
+
+ actualizarTorres();
+ actualizarPerro();
+ actualizarAyudantes();
+ aplicarSierras();
+
+ if(pepe.vida<=0){gameOver();return}
+ actualizarHUD();
+}
+
+/* DIBUJO OPTIMIZADO */
+function dibujarMapa(){
+ ctx.fillStyle="#2a3c30";
+ ctx.fillRect(0,0,W,H);
+ // Calle simple
+ ctx.fillStyle="#3a4540";
+ ctx.fillRect(0,H*0.4,W,H*0.2);
+ ctx.fillRect(W*0.42,0,W*0.16,H);
+ // Edificios simples (sin stroke para velocidad)
+ ctx.fillStyle="#1a2a22";
+ const eds=[[20,15],[140,15],[380,15],[500,15],[20,H-90],[140,H-90],[380,H-90],[500,H-90]];
+ for(const b of eds)ctx.fillRect(b[0],b[1],90,70);
+}
+
+function dibujarPepe(){
+ ctx.save();
+ ctx.translate(pepe.x|0,pepe.y|0);
+ const ang=Math.atan2(mouse.y-pepe.y,mouse.x-pepe.x);
+ ctx.rotate(ang);
+ // Piernas animadas
+ const leg=Math.sin(pepe.anim)*3;
+ ctx.fillStyle="#1a3a28";
+ ctx.fillRect(-7,2+leg,6,10);
+ ctx.fillRect(1,2-leg,6,10);
+ // Cuerpo
+ ctx.fillStyle="#2a5a40";
+ ctx.fillRect(-9,-10,18,14);
+ // Casco
+ ctx.fillStyle="#2d4a3a";
+ ctx.beginPath();ctx.arc(0,-16,8,0,6.28);ctx.fill();
+ ctx.fillStyle="#1a2a20";ctx.fillRect(-6,-18,12,3);
+ // Arma única por tipo
+ const arma=armas[armaActual];
+ ctx.fillStyle=arma.color;
+ ctx.fillRect(6,-3,arma.largo,5);
+ if(armaActual===1){ctx.fillStyle="#333";ctx.fillRect(20,-5,4,9)} // rifle mira
+ if(armaActual===2){ctx.fillStyle="#2af";ctx.fillRect(28,-4,6,3)} // laser
+ if(armaActual===3){ctx.fillStyle="#f80";ctx.beginPath();ctx.arc(28,0,4,0,6.28);ctx.fill()} // lanzador
+ if(armaActual===4||aniquiladorHasta===-1||aniquiladorHasta>performance.now()){
+  ctx.fillStyle="#f00";ctx.fillRect(6,-5,arma.largo,8);
+  ctx.fillStyle="#ff0";ctx.fillRect(30,-2,8,3);
+ }
+ // Cabeza
+ ctx.fillStyle="#e0a87a";
+ ctx.beginPath();ctx.arc(0,-16,6,0,6.28);ctx.fill();
+ // Aura velocidad
+ if(velocidadBoostHasta>performance.now()){
+  ctx.strokeStyle="rgba(80,180,255,0.5)";ctx.lineWidth=2;
+  ctx.beginPath();ctx.arc(0,0,18,0,6.28);ctx.stroke();
+ }
+ // Sierras
+ if(sierrasHasta>performance.now()){
+  ctx.strokeStyle="#bbb";ctx.lineWidth=2;
+  const r=48,spins=frame*0.15;
+  for(let i=0;i<6;i++){
+   const a=spins+i*1.047;
+   ctx.beginPath();
+   ctx.moveTo(Math.cos(a)*20,Math.sin(a)*20);
+   ctx.lineTo(Math.cos(a)*r,Math.sin(a)*r);
+   ctx.stroke();
+  }
+  ctx.beginPath();ctx.arc(0,0,r,0,6.28);ctx.stroke();
+ }
+ ctx.restore();
+ // Nombre
+ ctx.fillStyle="#fff";ctx.font="bold 11px Arial";ctx.textAlign="center";
+ ctx.fillText("PEPE",pepe.x,pepe.y-28);
+}
+
+function dibujarEnemigos(){
+ for(const e of enemigos){
+  const x=e.x|0,y=e.y|0;
+  // Glow barato solo para especiales
+  if(e.tipo!=="normal"){
+   ctx.globalAlpha=0.35+0.2*Math.sin(e.fase);
+   ctx.fillStyle=e.tipo==="verde"?"#4caf50":e.tipo==="amarillo"?"#ffeb3b":e.tipo==="gris"?"#9e9e9e":"#ce93d8";
+   ctx.beginPath();ctx.arc(x,y,14,0,6.28);ctx.fill();
+   ctx.globalAlpha=1;
+  }
+  // Cuerpo animado (balanceo)
+  const wob=Math.sin(e.anim)*2;
+  ctx.fillStyle=e.tipo==="verde"?"#3a8a4a":e.tipo==="amarillo"?"#8a8a3a":e.tipo==="gris"?"#666":e.tipo==="morado"?"#6a3a8a":"#526b43";
+  ctx.fillRect(x-7,y-2+wob,14,14);
+  ctx.fillStyle=e.tipo==="verde"?"#5aba6a":e.tipo==="amarillo"?"#baba5a":e.tipo==="gris"?"#999":e.tipo==="morado"?"#9a6aba":"#8a9b62";
+  ctx.beginPath();ctx.arc(x,y-9+wob,7,0,6.28);ctx.fill();
+  // Ojos
+  ctx.fillStyle="#e33";ctx.fillRect(x-4,y-11+wob,2,2);ctx.fillRect(x+2,y-11+wob,2,2);
+  // Barra vida
+  ctx.fillStyle="#333";ctx.fillRect(x-12,y-20,24,3);
+  ctx.fillStyle=e.tipo==="verde"?"#4caf50":e.tipo==="amarillo"?"#ffeb3b":e.tipo==="gris"?"#bbb":e.tipo==="morado"?"#ce93d8":"#e33";
+  ctx.fillRect(x-12,y-20,24*Math.max(0,e.vida/e.vidaMax),3);
+ }
+}
+
+function dibujarBoss(b,nombre,color,scale){
+ if(!b)return;
+ const x=b.x|0,y=b.y|0,s=scale||1;
+ ctx.fillStyle=color;
+ ctx.beginPath();ctx.ellipse(x,y,36*s,24*s,0,0,6.28);ctx.fill();
+ ctx.beginPath();ctx.ellipse(x+26*s,y-10*s,20*s,15*s,-0.2,0,6.28);ctx.fill();
+ // Cuernos/crestas
+ ctx.fillStyle="#2a3a20";
+ for(let i=-2;i<=2;i++){
+  ctx.beginPath();
+  ctx.moveTo(x+i*10*s,y-18*s);
+  ctx.lineTo(x+i*10*s+5*s,y-34*s);
+  ctx.lineTo(x+i*10*s+10*s,y-16*s);
+  ctx.fill();
+ }
+ // Ojo
+ ctx.fillStyle="#fc3";ctx.beginPath();ctx.arc(x+30*s,y-14*s,4*s,0,6.28);ctx.fill();
+ // Patas
+ ctx.fillStyle="#2a4a28";
+ ctx.fillRect(x-20*s,y+16*s,12*s,14*s);ctx.fillRect(x+10*s,y+16*s,12*s,14*s);
+ // Nombre + vida
+ ctx.fillStyle="#fff";ctx.font="bold 12px Arial";ctx.textAlign="center";
+ ctx.fillText(nombre,x,y-42*s);
+ ctx.fillStyle="#333";ctx.fillRect(x-40,y-38*s,80,6);
+ ctx.fillStyle="#e33";ctx.fillRect(x-40,y-38*s,80*Math.max(0,b.vida/b.vidaMax),6);
+}
+
+function dibujarPerro(){
+ if(!perro)return;
+ const x=perro.x|0,y=perro.y|0;
+ const leg=Math.sin(perro.anim)*2;
+ ctx.fillStyle="#4a3728";
+ ctx.beginPath();ctx.ellipse(x,y,12,7,0,0,6.28);ctx.fill();
+ ctx.fillStyle="#5a4535";
+ ctx.beginPath();ctx.ellipse(x+10,y-3,7,5,0.2,0,6.28);ctx.fill();
+ ctx.fillStyle="#fc0";ctx.beginPath();ctx.arc(x+12,y-4,2,0,6.28);ctx.fill();
+ // Katana
+ ctx.save();ctx.translate(x,y);ctx.rotate(perro.ang||0);
+ ctx.strokeStyle="#ccc";ctx.lineWidth=2;
+ ctx.beginPath();ctx.moveTo(6,0);ctx.lineTo(22,-1);ctx.stroke();
+ ctx.restore();
+ ctx.fillStyle="#fc0";ctx.font="bold 9px Arial";ctx.textAlign="center";
+ ctx.fillText("KIBA",x,y-16);
+}
+
+function dibujarAyudantes(){
+ for(const a of ayudantes){
+  const x=a.x|0,y=a.y|0;
+  const leg=Math.sin(a.anim)*2;
+  ctx.fillStyle="#3a4a6a";
+  ctx.fillRect(x-6,y-2+leg,5,9);ctx.fillRect(x+1,y-2-leg,5,9);
+  ctx.fillStyle="#4a6aaa";ctx.fillRect(x-7,y-10,14,12);
+  ctx.fillStyle="#d4a070";ctx.beginPath();ctx.arc(x,y-14,5,0,6.28);ctx.fill();
+  // Arma
+  ctx.save();ctx.translate(x,y);ctx.rotate(a.ang||0);
+  ctx.fillStyle="#555";ctx.fillRect(5,-2,16,3);
+  ctx.restore();
+ }
+}
+
+function dibujarTorres(){
+ for(const t of torres){
+  ctx.fillStyle="#444";ctx.beginPath();ctx.arc(t.x,t.y,14,0,6.28);ctx.fill();
+  ctx.fillStyle="#666";ctx.fillRect(t.x-7,t.y-22,14,22);
+  ctx.fillStyle="#c69d35";ctx.fillRect(t.x-5,t.y-8,10,3);
+ }
+}
+
+function dibujar(){
+ dibujarMapa();
+ dibujarTorres();
+ // Balas
+ for(const b of balas){
+  ctx.fillStyle=b.torre?"#4caf50":"#ffe36c";
+  ctx.beginPath();ctx.arc(b.x|0,b.y|0,3,0,6.28);ctx.fill();
+ }
+ // Fuego
+ for(const b of bolasFuego){
+  ctx.fillStyle="#ff4b12";ctx.beginPath();ctx.arc(b.x|0,b.y|0,10,0,6.28);ctx.fill();
+  ctx.fillStyle="#ffdc50";ctx.beginPath();ctx.arc(b.x|0,b.y|0,4,0,6.28);ctx.fill();
+ }
+ dibujarEnemigos();
+ dibujarBoss(jefe,"REX-01","#507d42",1);
+ dibujarBoss(carno,"CARNOTAURO","#6a3a2a",1.15);
+ dibujarAyudantes();
+ dibujarPerro();
+ dibujarPepe();
+
+ if(jefe||carno){
+  ctx.fillStyle="#ffcb55";ctx.font="bold 14px Arial";ctx.textAlign="center";
+  ctx.fillText(carno?"¡CARNOTAURO!":"¡REX-01!",W/2,22);
+ }
+ if(modoTorres){
+  ctx.strokeStyle="rgba(76,175,80,0.6)";ctx.lineWidth=1;ctx.setLineDash([4,3]);
+  ctx.beginPath();ctx.arc(mouse.x,mouse.y,14,0,6.28);ctx.stroke();
+  ctx.beginPath();ctx.arc(mouse.x,mouse.y,130,0,6.28);ctx.stroke();
+  ctx.setLineDash([]);
+ }
+}
+
+function loop(){
+ if(pantalla==="game")actualizar();
+ dibujar();
+ requestAnimationFrame(loop);
+}
+
+function completarNivel(){
+ if(pantalla!=="game")return;
+ sndVictoria();
+ pantalla="result";dinero+=100;guardar();
+ ocultarPantallas();$("musicControls").classList.add("hidden");$("sidePanel").classList.add("hidden");
+ modoTorres=false;
+ $("resultTitle").innerText=nivel===10?"¡CAMPAÑA COMPLETADA!":"¡NIVEL COMPLETADO!";
+ $("resultText").innerText="Completado: "+niveles[nivel-1][0]+". +$100. Total: $"+dinero;
+ $("result").classList.remove("hidden");
+ $("result").querySelector("button").innerText=nivel===10?"MENÚ":"SIGUIENTE";
+}
+function continuarNivel(){if(nivel>=10){volverAlMenu();return}nivel++;iniciarNivel()}
+function gameOver(){
+ sndGameOver();
+ pantalla="result";ocultarPantallas();$("musicControls").classList.add("hidden");$("sidePanel").classList.add("hidden");
+ modoTorres=false;
+ $("resultTitle").innerText="MISIÓN FALLIDA";
+ $("resultText").innerText="Mejora tu equipo en el arsenal.";
+ $("result").classList.remove("hidden");
+ $("result").querySelector("button").innerText="REINTENTAR";
+ $("result").querySelector("button").onclick=()=>iniciarNivel();
+}
+function abrirTienda(){if(pantalla!=="game"&&pantalla!=="pause")return;tiendaOrigen=pantalla;pantalla="shop";renderTienda();ocultarPantallas();$("shop").classList.remove("hidden")}
+function mostrarTiendaMenu(){tiendaOrigen="menu";pantalla="shop";renderTienda();ocultarPantallas();$("shop").classList.remove("hidden")}
+function abrirTiendaResultado(){tiendaOrigen="result";pantalla="shop";renderTienda();ocultarPantallas();$("shop").classList.remove("hidden")}
+function volverDeTienda(){
+ ocultarPantallas();
+ if(tiendaOrigen==="menu"){pantalla="menu";$("menu").classList.remove("hidden")}
+ else if(tiendaOrigen==="game"){pantalla="game";$("musicControls").classList.remove("hidden");$("sidePanel").classList.remove("hidden")}
+ else if(tiendaOrigen==="pause"){pantalla="pause";$("pause").classList.remove("hidden")}
+ else if(tiendaOrigen==="result"){pantalla="result";$("result").classList.remove("hidden")}
+ actualizarHUD();
+}
+function renderTienda(){
+ $("shopMoney").innerText=dinero;
+ let html="<h2>ARMAS</h2>";
+ armas.forEach((a,i)=>{
+  if(a.especial)return; // se compra desde panel
+  html+=`<div class="shop-item"><b>${a.nombre}</b> · Daño ${a.dano} · $${a.precio}
+  <br><button ${a.comprada?"disabled":""} onclick="comprarArma(${i})">${a.comprada?"COMPRADA":"COMPRAR"}</button>
+  <button ${!a.comprada?"disabled":""} onclick="equiparArma(${i})">${armaActual===i?"EQUIPADA":"EQUIPAR"}</button></div>`;
+ });
+ html+="<h2>MEJORAS</h2>";
+ mejoras.forEach((m,i)=>{
+  html+=`<div class="shop-item"><b>${m.nombre}</b> · $${m.precio}
+  <br><button ${m.comprada?"disabled":""} onclick="comprarMejora(${i})">${m.comprada?"COMPRADA":"COMPRAR"}</button></div>`;
+ });
+ $("shopItems").innerHTML=html;
+}
+function comprarArma(i){const a=armas[i];if(a.comprada||dinero<a.precio)return;dinero-=a.precio;a.comprada=true;guardar();renderTienda();actualizarHUD()}
+function equiparArma(i){if(!armas[i].comprada)return;armaActual=i;guardar();renderTienda();actualizarHUD()}
+function comprarMejora(i){
+ const m=mejoras[i];if(m.comprada||dinero<m.precio)return;dinero-=m.precio;m.comprada=true;
+ if(i===0){pepe.vidaMax+=30;pepe.vida=pepe.vidaMax}
+ if(i===1){pepe.velocidad+=1;baseVel=pepe.velocidad}
+ if(i===2){pepe.dano+=1;pepe.nivel++}
+ if(i===3){pepe.vidaMax+=50;pepe.vida=pepe.vidaMax}
+ guardar();renderTienda();actualizarHUD();
+}
+function pausar(){if(pantalla!=="game")return;pantalla="pause";ocultarPantallas();$("pause").classList.remove("hidden");modoTorres=false}
+function reanudar(){ocultarPantallas();pantalla="game";$("musicControls").classList.remove("hidden");$("sidePanel").classList.remove("hidden")}
+function volverAlMenu(){
+ pantalla="menu";ocultarPantallas();$("menu").classList.remove("hidden");
+ $("hud").classList.add("hidden");$("gameButtons").classList.add("hidden");
+ $("musicControls").classList.add("hidden");$("sidePanel").classList.add("hidden");
+ $("statusLine").classList.add("hidden");modoTorres=false;
+}
+
+function extraerIdYoutube(url){
+ if(!url)return null;url=url.trim();
+ let m=url.match(/youtu\.be\/([a-zA-Z0-9_-]{11})/);if(m)return m[1];
+ m=url.match(/[?&]v=([a-zA-Z0-9_-]{11})/);if(m)return m[1];
+ m=url.match(/youtube\.com\/embed\/([a-zA-Z0-9_-]{11})/);if(m)return m[1];
+ m=url.match(/youtube\.com\/shorts\/([a-zA-Z0-9_-]{11})/);if(m)return m[1];
+ if(/^[a-zA-Z0-9_-]{11}$/.test(url))return url;return null;
+}
+function cargarMusica(inputId,frameId){
+ const id=extraerIdYoutube($(inputId).value);
+ if(!id){alert("URL YouTube no válida");return}
+ const f=$(frameId);f.src="https://www.youtube.com/embed/"+id+"?autoplay=1&rel=0";f.style.display="block";
+ if(inputId==="ytUrlMenu"&&$("ytUrlGame"))$("ytUrlGame").value=$(inputId).value;
+ if(inputId==="ytUrlGame"&&$("ytUrlMenu"))$("ytUrlMenu").value=$(inputId).value;
+}
+function detenerMusica(frameId){const f=$(frameId);f.src="";f.style.display="none"}
+
+actualizarHUD();dibujar();loop();
+</script>
+</body>
+</html>
